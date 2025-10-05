@@ -28,7 +28,6 @@
  *   <li>{@code void trainDataset(double[][] inputs, double[] targets, int epochs)} - Trains the network on a dataset</li>
  * </ul>
  *
- * <p>Note: This implementation is suitable for simple binary classification problems.
  */
 public class SimpleNN{
 
@@ -48,6 +47,7 @@ public class SimpleNN{
     	bias = Math.random() *2-1; 	
     }
     
+	//activation function and its derivative
     private double sigmoid(double x)
     {
     	return 1.0/(1.0 + Math.exp(-x));
@@ -57,6 +57,7 @@ public class SimpleNN{
     	return x*(1.0-x);
     }
     
+	//forward pass
     public double predict(double[] inputs) {
     	double sum = bias;
     	for(int i=0; i <inputs.length; i++) {
