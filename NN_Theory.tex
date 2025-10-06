@@ -1,0 +1,930 @@
+\documentclass[10pt,a4paper]{article}
+
+% Packages
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{enumitem}
+
+% Theorem environments
+\newtheorem{definition}{Definition}[section]
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{example}{Example}[section]
+
+% Remove QED symbol (no symbol at end of proofs)
+\renewcommand{\qedsymbol}{}
+
+% Custom commands
+\newcommand{\sigmoid}{\sigma}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\tr}{\top}
+% \odot is a built-in math symbol; don't redefine it. Provide a named alias and a checkbox command instead.
+\newcommand{\checkbox}{\ensuremath{\square}}
+% Alias for Hadamard (element-wise) product
+\newcommand{\hadamard}{\odot}
+
+% Code listing settings
+\lstset{
+    language=Java,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    showstringspaces=false,
+    breaklines=true,
+    frame=single
+}
+
+% Title information
+\title{\textbf{Neural Network Theory} \\ Complete Mathematical Guide}
+\author{CSC 475 - Artificial Intelligence \\ Neural Network Fundamentals}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document provides a comprehensive mathematical treatment of feedforward neural networks, backpropagation, and stochastic gradient descent. It covers the theoretical foundations needed to implement a multi-layer perceptron from scratch, with specific applications to small networks and the MNIST handwritten digit recognition problem.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=============================================================================
+\section{Introduction to Neural Networks}
+%=============================================================================
+
+\subsection{Basic Concepts}
+
+A neural network is a computational model inspired by biological neural systems. It consists of interconnected processing units (neurons) organized in layers that transform input data into meaningful outputs through learned representations.
+
+\begin{definition}[Artificial Neuron]
+An artificial neuron computes a weighted sum of its inputs, adds a bias term, and applies an activation function:
+\begin{equation}
+    y = \sigmoid\left(\sum_{i=1}^{n} w_i x_i + b\right)
+\end{equation}
+where $x_i$ are inputs, $w_i$ are weights, $b$ is the bias, and $\sigmoid$ is the activation function.
+\end{definition}
+
+\subsection{Network Architecture}
+
+\begin{definition}[Multi-Layer Perceptron]
+A multi-layer perceptron (MLP) consists of:
+\begin{itemize}
+    \item \textbf{Input Layer}: Receives raw input features $\mathbf{x} \in \RR^{n_0}$
+    \item \textbf{Hidden Layer(s)}: Intermediate representations $\mathbf{h} \in \RR^{n_1}$
+    \item \textbf{Output Layer}: Final predictions $\mathbf{y} \in \RR^{n_2}$
+\end{itemize}
+\end{definition}
+
+For this assignment, we consider two architectures:
+\begin{enumerate}
+    \item \textbf{Small Network}: $4 \to 3 \to 2$ (4 inputs, 3 hidden, 2 outputs)
+    \item \textbf{MNIST Network}: $784 \to 15 \to 10$ (784 inputs, 15 hidden, 10 outputs)
+\end{enumerate}
+
+%=============================================================================
+\section{Forward Propagation}
+%=============================================================================
+
+\subsection{Mathematical Formulation}
+
+Forward propagation computes the network output given an input vector.
+
+\begin{tcolorbox}[colback=blue!5!white,colframe=blue!75!black,title=Forward Propagation Algorithm]
+Given input $\mathbf{x} \in \RR^{n_0}$, compute:
+
+\textbf{Layer 1 (Input $\to$ Hidden):}
+\begin{align}
+    \mathbf{z}^{(1)} &= \mathbf{W}^{(1)} \mathbf{x} + \mathbf{b}^{(1)} \label{eq:forward1z}\\
+    \mathbf{a}^{(1)} &= \sigmoid(\mathbf{z}^{(1)}) \label{eq:forward1a}
+\end{align}
+
+\textbf{Layer 2 (Hidden $\to$ Output):}
+\begin{align}
+    \mathbf{z}^{(2)} &= \mathbf{W}^{(2)} \mathbf{a}^{(1)} + \mathbf{b}^{(2)} \label{eq:forward2z}\\
+    \mathbf{a}^{(2)} &= \sigmoid(\mathbf{z}^{(2)}) \label{eq:forward2a}
+\end{align}
+
+where:
+\begin{itemize}
+    \item $\mathbf{W}^{(1)} \in \RR^{n_1 \times n_0}$: Weight matrix from input to hidden
+    \item $\mathbf{b}^{(1)} \in \RR^{n_1}$: Bias vector for hidden layer
+    \item $\mathbf{W}^{(2)} \in \RR^{n_2 \times n_1}$: Weight matrix from hidden to output
+    \item $\mathbf{b}^{(2)} \in \RR^{n_2}$: Bias vector for output layer
+    \item $\mathbf{z}^{(l)}$: Pre-activation (linear combination)
+    \item $\mathbf{a}^{(l)}$: Activation (after applying $\sigmoid$)
+\end{itemize}
+\end{tcolorbox}
+
+\subsection{Sigmoid Activation Function}
+
+\begin{definition}[Sigmoid Function]
+The sigmoid (logistic) activation function is defined as:
+\begin{equation}
+    \sigmoid(z) = \frac{1}{1 + e^{-z}}
+\end{equation}
+\end{definition}
+
+\textbf{Properties:}
+\begin{itemize}
+    \item Output range: $(0, 1)$
+    \item Monotonically increasing
+    \item Differentiable everywhere
+    \item $\lim_{z \to \infty} \sigmoid(z) = 1$, $\lim_{z \to -\infty} \sigmoid(z) = 0$
+\end{itemize}
+
+\begin{theorem}[Sigmoid Derivative]
+The derivative of the sigmoid function has a simple form:
+\begin{equation}
+    \frac{d\sigmoid(z)}{dz} = \sigmoid(z)(1 - \sigmoid(z))
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Let $\sigmoid(z) = (1 + e^{-z})^{-1}$. Using the chain rule:
+\begin{align*}
+    \frac{d\sigmoid}{dz} &= -(1 + e^{-z})^{-2} \cdot (-e^{-z}) \\
+    &= \frac{e^{-z}}{(1 + e^{-z})^2} \\
+    &= \frac{1}{1 + e^{-z}} \cdot \frac{e^{-z}}{1 + e^{-z}} \\
+    &= \frac{1}{1 + e^{-z}} \cdot \frac{(1 + e^{-z}) - 1}{1 + e^{-z}} \\
+    &= \sigmoid(z) \cdot (1 - \sigmoid(z))
+\end{align*}
+\end{proof}
+
+This derivative form is computationally efficient since we already have $\sigmoid(z)$ from forward propagation.
+
+\subsection{Matrix Operations}
+
+\begin{definition}[Matrix Multiplication]
+For $\mathbf{A} \in \RR^{m \times n}$ and $\mathbf{B} \in \RR^{n \times p}$, the product $\mathbf{C} = \mathbf{A}\mathbf{B} \in \RR^{m \times p}$ is:
+\begin{equation}
+    C_{ij} = \sum_{k=1}^{n} A_{ik} B_{kj}
+\end{equation}
+\end{definition}
+
+\begin{definition}[Hadamard Product]
+The element-wise (Hadamard) product $\mathbf{C} = \mathbf{A} \odot \mathbf{B}$ is:
+\begin{equation}
+    C_{ij} = A_{ij} \cdot B_{ij}
+\end{equation}
+\end{definition}
+
+%=============================================================================
+\section{Loss Function}
+%=============================================================================
+
+\subsection{Mean Squared Error}
+
+For regression and this assignment, we use Mean Squared Error (MSE):
+
+\begin{definition}[MSE Loss]
+Given predicted output $\hat{\mathbf{y}}$ and target $\mathbf{y}$:
+\begin{equation}
+    \mathcal{L}(\hat{\mathbf{y}}, \mathbf{y}) = \frac{1}{2}\|\hat{\mathbf{y}} - \mathbf{y}\|^2 = \frac{1}{2}\sum_{i=1}^{n} (\hat{y}_i - y_i)^2
+\end{equation}
+\end{definition}
+
+The factor of $\frac{1}{2}$ simplifies the derivative. The gradient with respect to predictions is:
+\begin{equation}
+    \frac{\partial \mathcal{L}}{\partial \hat{\mathbf{y}}} = \hat{\mathbf{y}} - \mathbf{y}
+\end{equation}
+
+%=============================================================================
+\section{Backpropagation}
+%=============================================================================
+
+\subsection{The Chain Rule}
+
+Backpropagation is the application of the chain rule to compute gradients efficiently.
+
+\begin{theorem}[Chain Rule for Gradients]
+For a composition of functions $f(g(x))$:
+\begin{equation}
+    \frac{\partial f}{\partial x} = \frac{\partial f}{\partial g} \cdot \frac{\partial g}{\partial x}
+\end{equation}
+\end{theorem}
+
+\subsection{Gradient Computation}
+
+\begin{tcolorbox}[colback=red!5!white,colframe=red!75!black,title=Backpropagation Algorithm]
+
+\textbf{Step 1: Output Layer Error}
+\begin{equation}
+    \boldsymbol{\delta}^{(2)} = (\mathbf{a}^{(2)} - \mathbf{y}) \odot \sigmoid'(\mathbf{a}^{(2)})
+\end{equation}
+where $\sigmoid'(\mathbf{a}^{(2)}) = \mathbf{a}^{(2)} \odot (\mathbf{1} - \mathbf{a}^{(2)})$.
+
+\textbf{Step 2: Hidden Layer Error}
+\begin{equation}
+    \boldsymbol{\delta}^{(1)} = \left((\mathbf{W}^{(2)})^\tr \boldsymbol{\delta}^{(2)}\right) \odot \sigmoid'(\mathbf{a}^{(1)})
+\end{equation}
+
+\textbf{Step 3: Compute Gradients}
+\begin{align}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(2)}} &= \boldsymbol{\delta}^{(2)} (\mathbf{a}^{(1)})^\tr \label{eq:grad_w2}\\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(2)}} &= \boldsymbol{\delta}^{(2)} \label{eq:grad_b2}\\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(1)}} &= \boldsymbol{\delta}^{(1)} \mathbf{x}^\tr \label{eq:grad_w1}\\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(1)}} &= \boldsymbol{\delta}^{(1)} \label{eq:grad_b1}
+\end{align}
+
+\textbf{Step 4: Update Parameters}
+\begin{align}
+    \mathbf{W}^{(l)} &\leftarrow \mathbf{W}^{(l)} - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(l)}} \\
+    \mathbf{b}^{(l)} &\leftarrow \mathbf{b}^{(l)} - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(l)}}
+\end{align}
+where $\eta$ is the learning rate.
+\end{tcolorbox}
+
+\subsection{Derivation of Backpropagation}
+
+\subsubsection{Output Layer Gradient}
+
+Starting with the loss $\mathcal{L} = \frac{1}{2}\|\mathbf{a}^{(2)} - \mathbf{y}\|^2$:
+
+\begin{align}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(2)}} &= \frac{\partial \mathcal{L}}{\partial \mathbf{a}^{(2)}} \frac{\partial \mathbf{a}^{(2)}}{\partial \mathbf{z}^{(2)}} \frac{\partial \mathbf{z}^{(2)}}{\partial \mathbf{W}^{(2)}} \\
+    &= (\mathbf{a}^{(2)} - \mathbf{y}) \odot \sigmoid'(\mathbf{z}^{(2)}) \cdot (\mathbf{a}^{(1)})^\tr \\
+    &= \boldsymbol{\delta}^{(2)} (\mathbf{a}^{(1)})^\tr
+\end{align}
+
+\subsubsection{Hidden Layer Gradient}
+
+For the hidden layer, we propagate the error backwards:
+
+\begin{align}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{a}^{(1)}} &= (\mathbf{W}^{(2)})^\tr \frac{\partial \mathcal{L}}{\partial \mathbf{z}^{(2)}} \\
+    &= (\mathbf{W}^{(2)})^\tr \boldsymbol{\delta}^{(2)}
+\end{align}
+
+Then:
+\begin{align}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(1)}} &= \frac{\partial \mathcal{L}}{\partial \mathbf{a}^{(1)}} \frac{\partial \mathbf{a}^{(1)}}{\partial \mathbf{z}^{(1)}} \frac{\partial \mathbf{z}^{(1)}}{\partial \mathbf{W}^{(1)}} \\
+    &= \left[(\mathbf{W}^{(2)})^\tr \boldsymbol{\delta}^{(2)} \odot \sigmoid'(\mathbf{z}^{(1)})\right] \mathbf{x}^\tr \\
+    &= \boldsymbol{\delta}^{(1)} \mathbf{x}^\tr
+\end{align}
+
+%=============================================================================
+\section{Stochastic Gradient Descent}
+%=============================================================================
+
+\subsection{Optimization Methods}
+
+\begin{definition}[Batch Gradient Descent]
+Update parameters using the entire training set:
+\begin{equation}
+    \mathbf{W} \leftarrow \mathbf{W} - \eta \frac{1}{N}\sum_{i=1}^{N} \nabla_\mathbf{W} \mathcal{L}(\mathbf{x}^{(i)}, \mathbf{y}^{(i)})
+\end{equation}
+\end{definition}
+
+\begin{definition}[Stochastic Gradient Descent (SGD)]
+Update parameters using one example at a time:
+\begin{equation}
+    \mathbf{W} \leftarrow \mathbf{W} - \eta \nabla_\mathbf{W} \mathcal{L}(\mathbf{x}^{(i)}, \mathbf{y}^{(i)})
+\end{equation}
+\end{definition}
+
+\begin{definition}[Mini-batch SGD]
+Update parameters using a small batch of $B$ examples:
+\begin{equation}
+    \mathbf{W} \leftarrow \mathbf{W} - \eta \frac{1}{B}\sum_{j=1}^{B} \nabla_\mathbf{W} \mathcal{L}(\mathbf{x}^{(j)}, \mathbf{y}^{(j)})
+\end{equation}
+\end{definition}
+
+\subsection{Mini-batch Training Algorithm}
+
+\begin{algorithm}[H]
+\caption{Mini-batch Stochastic Gradient Descent}
+\begin{algorithmic}[1]
+\REQUIRE Training data $\{(\mathbf{x}^{(i)}, \mathbf{y}^{(i)})\}_{i=1}^N$, batch size $B$, learning rate $\eta$, epochs $E$
+\ENSURE Trained parameters $\mathbf{W}^{(1)}, \mathbf{b}^{(1)}, \mathbf{W}^{(2)}, \mathbf{b}^{(2)}$
+\STATE Initialize weights randomly
+\FOR{$e = 1$ to $E$}
+    \STATE Shuffle training data
+    \FOR{each mini-batch $\mathcal{B} = \{(\mathbf{x}^{(j)}, \mathbf{y}^{(j)})\}_{j=1}^B$}
+        \STATE Initialize gradient accumulators: $\nabla \mathbf{W}^{(1)} = \mathbf{0}$, $\nabla \mathbf{b}^{(1)} = \mathbf{0}$, etc.
+        \FOR{each $(\mathbf{x}^{(j)}, \mathbf{y}^{(j)}) \in \mathcal{B}$}
+            \STATE Forward propagate: compute $\mathbf{a}^{(1)}, \mathbf{a}^{(2)}$
+            \STATE Backward propagate: compute $\boldsymbol{\delta}^{(1)}, \boldsymbol{\delta}^{(2)}$
+            \STATE Accumulate gradients: $\nabla \mathbf{W}^{(l)} \mathrel{+}= \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(l)}}$
+        \ENDFOR
+        \STATE Average gradients: $\nabla \mathbf{W}^{(l)} \leftarrow \frac{1}{B} \nabla \mathbf{W}^{(l)}$
+        \STATE Update parameters: $\mathbf{W}^{(l)} \leftarrow \mathbf{W}^{(l)} - \eta \nabla \mathbf{W}^{(l)}$
+    \ENDFOR
+    \STATE Evaluate performance on training/validation set
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Learning Rate Selection}
+
+The learning rate $\eta$ controls the step size:
+
+\begin{itemize}
+    \item \textbf{Too small} ($\eta \ll 1$): Slow convergence, many epochs needed
+    \item \textbf{Too large} ($\eta \gg 1$): Unstable, may diverge
+    \item \textbf{Recommended values}:
+    \begin{itemize}
+        \item Small network (Part 1): $\eta = 10$
+        \item MNIST network (Part 2): $\eta = 3$
+    \end{itemize}
+\end{itemize}
+
+%=============================================================================
+\section{Implementation Details}
+%=============================================================================
+
+\subsection{Weight Initialization}
+
+\begin{itemize}
+    \item \textbf{Part 1}: Use predefined weights from spreadsheet
+    \item \textbf{Part 2}: Random initialization uniformly in $[-1, 1]$
+\end{itemize}
+
+\begin{lstlisting}[caption=Random Weight Initialization in Java]
+Random rand = new Random();
+for (int i = 0; i < rows; i++) {
+    for (int j = 0; j < cols; j++) {
+        weights[i][j] = rand.nextDouble() * 2 - 1;
+    }
+}
+\end{lstlisting}
+
+\subsection{Input Normalization}
+
+MNIST pixel values range from 0 to 255. Normalize to $[0, 1]$:
+\begin{equation}
+    x_{\text{norm}} = \frac{x_{\text{raw}}}{255}
+\end{equation}
+
+This prevents sigmoid saturation and improves gradient flow.
+
+\subsection{One-Hot Encoding}
+
+Convert class labels to vectors:
+
+\begin{example}[One-Hot Encoding]
+For 10 classes (digits 0-9):
+\begin{align*}
+    \text{Label } 0 &\to [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]^\tr \\
+    \text{Label } 7 &\to [0, 0, 0, 0, 0, 0, 0, 1, 0, 0]^\tr \\
+    \text{Label } 9 &\to [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]^\tr
+\end{align*}
+\end{example}
+
+\begin{lstlisting}[caption=One-Hot Encoding in Java]
+public static double[] toOneHot(int label, int numClasses) {
+    double[] oneHot = new double[numClasses];
+    oneHot[label] = 1.0;
+    return oneHot;
+}
+\end{lstlisting}
+
+\subsection{Making Predictions}
+
+The predicted class is the output neuron with maximum activation:
+\begin{equation}
+    \hat{y} = \arg\max_i a_i^{(2)}
+\end{equation}
+
+\begin{lstlisting}[caption=Get Prediction in Java]
+public static int getPrediction(double[] output) {
+    int maxIndex = 0;
+    double maxValue = output[0];
+    for (int i = 1; i < output.length; i++) {
+        if (output[i] > maxValue) {
+            maxValue = output[i];
+            maxIndex = i;
+        }
+    }
+    return maxIndex;
+}
+\end{lstlisting}
+
+%=============================================================================
+\section{Worked Example}
+%=============================================================================
+
+\subsection{Problem Setup}
+
+Consider the small network from Part 1:
+\begin{itemize}
+    \item Architecture: $4 \to 3 \to 2$
+    \item Input: $\mathbf{x} = [0, 1, 0, 1]^\tr$
+    \item Target: $\mathbf{y} = [0, 1]^\tr$
+    \item Learning rate: $\eta = 10$
+\end{itemize}
+
+Initial weights:
+\begin{equation}
+    \mathbf{W}^{(1)} = \begin{bmatrix}
+        -0.21 & 0.72 & -0.25 & 1.00 \\
+        -0.94 & -0.41 & -0.47 & 0.63 \\
+        0.15 & 0.55 & -0.49 & -0.75
+    \end{bmatrix}, \quad
+    \mathbf{b}^{(1)} = \begin{bmatrix} 0.10 \\ -0.36 \\ -0.31 \end{bmatrix}
+\end{equation}
+
+\begin{equation}
+    \mathbf{W}^{(2)} = \begin{bmatrix}
+        0.76 & 0.48 & -0.73 \\
+        0.34 & 0.89 & -0.23
+    \end{bmatrix}, \quad
+    \mathbf{b}^{(2)} = \begin{bmatrix} 0.16 \\ -0.46 \end{bmatrix}
+\end{equation}
+
+\subsection{Forward Pass}
+
+\textbf{Hidden layer:}
+\begin{align*}
+    \mathbf{z}^{(1)} &= \mathbf{W}^{(1)} \mathbf{x} + \mathbf{b}^{(1)} \\
+    &= \begin{bmatrix}
+        -0.21 & 0.72 & -0.25 & 1.00 \\
+        -0.94 & -0.41 & -0.47 & 0.63 \\
+        0.15 & 0.55 & -0.49 & -0.75
+    \end{bmatrix} \begin{bmatrix} 0 \\ 1 \\ 0 \\ 1 \end{bmatrix} + \begin{bmatrix} 0.10 \\ -0.36 \\ -0.31 \end{bmatrix} \\
+    &= \begin{bmatrix} 0.72 + 1.00 + 0.10 \\ -0.41 + 0.63 - 0.36 \\ 0.55 - 0.75 - 0.31 \end{bmatrix} = \begin{bmatrix} 1.82 \\ -0.14 \\ -0.51 \end{bmatrix}
+\end{align*}
+
+\begin{align*}
+    \mathbf{a}^{(1)} &= \sigmoid(\mathbf{z}^{(1)}) \\
+    &= \begin{bmatrix} \sigmoid(1.82) \\ \sigmoid(-0.14) \\ \sigmoid(-0.51) \end{bmatrix} = \begin{bmatrix} 0.8605 \\ 0.4651 \\ 0.3752 \end{bmatrix}
+\end{align*}
+
+\textbf{Output layer:}
+\begin{align*}
+    \mathbf{z}^{(2)} &= \mathbf{W}^{(2)} \mathbf{a}^{(1)} + \mathbf{b}^{(2)} \\
+    &= \begin{bmatrix}
+        0.76 & 0.48 & -0.73 \\
+        0.34 & 0.89 & -0.23
+    \end{bmatrix} \begin{bmatrix} 0.8605 \\ 0.4651 \\ 0.3752 \end{bmatrix} + \begin{bmatrix} 0.16 \\ -0.46 \end{bmatrix} \\
+    &= \begin{bmatrix} 0.7633 \\ 0.1602 \end{bmatrix}
+\end{align*}
+
+\begin{align*}
+    \mathbf{a}^{(2)} &= \sigmoid(\mathbf{z}^{(2)}) = \begin{bmatrix} 0.6821 \\ 0.5400 \end{bmatrix}
+\end{align*}
+
+\subsection{Backward Pass}
+
+\textbf{Output deltas:}
+\begin{align*}
+    \boldsymbol{\delta}^{(2)} &= (\mathbf{a}^{(2)} - \mathbf{y}) \odot \mathbf{a}^{(2)} \odot (\mathbf{1} - \mathbf{a}^{(2)}) \\
+    &= \begin{bmatrix} 0.6821 - 0 \\ 0.5400 - 1 \end{bmatrix} \odot \begin{bmatrix} 0.6821 \times 0.3179 \\ 0.5400 \times 0.4600 \end{bmatrix} \\
+    &= \begin{bmatrix} 0.6821 \\ -0.4600 \end{bmatrix} \odot \begin{bmatrix} 0.2169 \\ 0.2484 \end{bmatrix} = \begin{bmatrix} 0.1479 \\ -0.1143 \end{bmatrix}
+\end{align*}
+
+\textbf{Hidden deltas:}
+\begin{align*}
+    \boldsymbol{\delta}^{(1)} &= \left[(\mathbf{W}^{(2)})^\tr \boldsymbol{\delta}^{(2)}\right] \odot \mathbf{a}^{(1)} \odot (\mathbf{1} - \mathbf{a}^{(1)}) \\
+    &= \begin{bmatrix}
+        0.76 & 0.34 \\
+        0.48 & 0.89 \\
+        -0.73 & -0.23
+    \end{bmatrix} \begin{bmatrix} 0.1479 \\ -0.1143 \end{bmatrix} \odot \begin{bmatrix} 0.8605 \times 0.1395 \\ 0.4651 \times 0.5349 \\ 0.3752 \times 0.6248 \end{bmatrix} \\
+    &= \begin{bmatrix} 0.0736 \\ -0.0307 \\ -0.0817 \end{bmatrix} \odot \begin{bmatrix} 0.1200 \\ 0.2488 \\ 0.2344 \end{bmatrix} = \begin{bmatrix} 0.0088 \\ -0.0076 \\ -0.0192 \end{bmatrix}
+\end{align*}
+
+\subsection{Weight Updates}
+
+\textbf{Output weights:}
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(2)}} &= \boldsymbol{\delta}^{(2)} (\mathbf{a}^{(1)})^\tr \\
+    &= \begin{bmatrix} 0.1479 \\ -0.1143 \end{bmatrix} \begin{bmatrix} 0.8605 & 0.4651 & 0.3752 \end{bmatrix} \\
+    &= \begin{bmatrix}
+        0.1273 & 0.0688 & 0.0555 \\
+        -0.0983 & -0.0531 & -0.0429
+    \end{bmatrix}
+\end{align*}
+
+\begin{align*}
+    \mathbf{W}^{(2)}_{\text{new}} &= \mathbf{W}^{(2)} - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(2)}} \\
+    &= \begin{bmatrix}
+        0.76 & 0.48 & -0.73 \\
+        0.34 & 0.89 & -0.23
+    \end{bmatrix} - 10 \begin{bmatrix}
+        0.1273 & 0.0688 & 0.0555 \\
+        -0.0983 & -0.0531 & -0.0429
+    \end{bmatrix} \\
+    &= \begin{bmatrix}
+        -0.513 & -0.208 & -1.285 \\
+        1.323 & 1.421 & 0.199
+    \end{bmatrix}
+\end{align*}
+
+\textbf{Hidden weights:}
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(1)}} &= \boldsymbol{\delta}^{(1)} \mathbf{x}^\tr \\
+    &= \begin{bmatrix} 0.0088 \\ -0.0076 \\ -0.0192 \end{bmatrix} \begin{bmatrix} 0 & 1 & 0 & 1 \end{bmatrix} \\
+    &= \begin{bmatrix}
+        0 & 0.0088 & 0 & 0.0088 \\
+        0 & -0.0076 & 0 & -0.0076 \\
+        0 & -0.0192 & 0 & -0.0192
+    \end{bmatrix}
+\end{align*}
+
+Note: Gradients are zero for weights connected to zero inputs.
+
+%=============================================================================
+\section{Performance Metrics}
+%=============================================================================
+
+\subsection{Accuracy}
+
+For classification tasks:
+\begin{equation}
+    \text{Accuracy} = \frac{\text{Number of correct predictions}}{\text{Total number of examples}} \times 100\%
+\end{equation}
+
+\subsection{Per-Class Accuracy}
+
+For digit $d \in \{0, 1, \ldots, 9\}$:
+\begin{equation}
+    \text{Accuracy}_d = \frac{\text{Correct predictions for digit } d}{\text{Total examples of digit } d}
+\end{equation}
+
+\subsection{Expected Results}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Network} & \textbf{Configuration} & \textbf{Expected Accuracy} \\
+\hline
+Part 1 (Small) & $\eta=10$, 6 epochs & Outputs match spreadsheet \\
+Part 2 (MNIST) & $\eta=3$, batch=10, 30 epochs & $>95\%$ on test set \\
+\hline
+\end{tabular}
+\caption{Expected performance metrics}
+\end{table}
+
+%=============================================================================
+\section{Common Issues and Solutions}
+%=============================================================================
+
+\subsection{Numerical Stability}
+
+\textbf{Problem:} Sigmoid overflow for large $|z|$.
+
+\textbf{Solution:} Clip extreme values:
+\begin{lstlisting}[caption=Numerically Stable Sigmoid]
+public double sigmoid(double z) {
+    if (z < -500) return 0.0;
+    if (z > 500) return 1.0;
+    return 1.0 / (1.0 + Math.exp(-z));
+}
+\end{lstlisting}
+
+\subsection{Vanishing Gradients}
+
+\textbf{Problem:} Gradients become very small in deep networks.
+
+\textbf{Cause:} Sigmoid derivative $\sigma'(z) \leq 0.25$, so repeated multiplication makes gradients vanish.
+
+\textbf{Solutions:}
+\begin{itemize}
+    \item Use ReLU activation (for deeper networks)
+    \item Proper weight initialization
+    \item Batch normalization (advanced)
+\end{itemize}
+
+\subsection{Debugging Strategies}
+
+\begin{enumerate}
+    \item \textbf{Gradient Checking}: Compare analytical gradients with numerical approximation:
+    \begin{equation}
+        \frac{\partial \mathcal{L}}{\partial w} \approx \frac{\mathcal{L}(w + \epsilon) - \mathcal{L}(w - \epsilon)}{2\epsilon}
+    \end{equation}
+    where $\epsilon = 10^{-7}$.
+    
+    \item \textbf{Monitor Loss}: Loss should decrease monotonically (with mini-batch noise).
+    
+    \item \textbf{Check Dimensions}: Ensure all matrix operations have compatible dimensions.
+    
+    \item \textbf{Print Intermediate Values}: Compare with known correct values (e.g., spreadsheet).
+\end{enumerate}
+
+%=============================================================================
+\section{Advanced Topics}
+%=============================================================================
+
+\subsection{Alternative Activation Functions}
+
+\subsubsection{ReLU (Rectified Linear Unit)}
+\begin{equation}
+    \text{ReLU}(z) = \max(0, z), \quad \text{ReLU}'(z) = \begin{cases} 1 & \text{if } z > 0 \\ 0 & \text{otherwise} \end{cases}
+\end{equation}
+
+\textbf{Advantages:} No vanishing gradient, computationally efficient.
+
+\subsubsection{Tanh (Hyperbolic Tangent)}
+\begin{equation}
+    \tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}, \quad \tanh'(z) = 1 - \tanh^2(z)
+\end{equation}
+
+\textbf{Advantages:} Zero-centered output, stronger gradients than sigmoid.
+
+\subsection{Regularization}
+
+\subsubsection{L2 Regularization (Weight Decay)}
+Add penalty term to loss:
+\begin{equation}
+    \mathcal{L}_{\text{reg}} = \mathcal{L} + \frac{\lambda}{2}\sum_{l} \|\mathbf{W}^{(l)}\|_F^2
+\end{equation}
+
+Gradient update becomes:
+\begin{equation}
+    \mathbf{W}^{(l)} \leftarrow \mathbf{W}^{(l)} - \eta\left(\frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(l)}} + \lambda \mathbf{W}^{(l)}\right)
+\end{equation}
+
+\subsubsection{Dropout}
+Randomly set neuron activations to zero with probability $p$ during training. Prevents co-adaptation of features.
+
+\subsection{Optimization Improvements}
+
+\subsubsection{Momentum}
+\begin{align}
+    \mathbf{v}_t &= \beta \mathbf{v}_{t-1} + (1-\beta) \nabla_\mathbf{W} \mathcal{L} \\
+    \mathbf{W} &\leftarrow \mathbf{W} - \eta \mathbf{v}_t
+\end{align}
+
+\subsubsection{Adam Optimizer}
+Combines momentum with adaptive learning rates:
+\begin{align}
+    \mathbf{m}_t &= \beta_1 \mathbf{m}_{t-1} + (1-\beta_1) \nabla_\mathbf{W} \mathcal{L} \\
+    \mathbf{v}_t &= \beta_2 \mathbf{v}_{t-1} + (1-\beta_2) (\nabla_\mathbf{W} \mathcal{L})^2 \\
+    \hat{\mathbf{m}}_t &= \frac{\mathbf{m}_t}{1-\beta_1^t}, \quad \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1-\beta_2^t} \\
+    \mathbf{W} &\leftarrow \mathbf{W} - \eta \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon}
+\end{align}
+
+%=============================================================================
+\section{Implementation Checklist}
+%=============================================================================
+
+\subsection{Part 1: Small Network}
+
+\begin{enumerate}[label=\protect\checkbox]
+    \item Initialize weights with spreadsheet values
+    \item Implement sigmoid and its derivative
+    \item Implement forward propagation (input $\to$ hidden $\to$ output)
+    \item Implement backward propagation (compute deltas)
+    \item Implement weight updates
+    \item Train for 6 epochs with $\eta = 10$, batch size = 2
+    \item Verify outputs match spreadsheet to 6 decimal places
+\end{enumerate}
+
+\subsection{Part 2: MNIST Network}
+
+\begin{enumerate}[label=\protect\checkbox]
+    \item Implement CSV data loading
+    \item Normalize pixel values (divide by 255)
+    \item Implement one-hot encoding
+    \item Initialize weights randomly in $[-1, 1]$
+    \item Implement mini-batch training with shuffling
+    \item Implement save/load functionality
+    \item Implement accuracy evaluation
+    \item Implement ASCII visualization
+    \item Create menu-driven interface
+    \item Train for 30 epochs with $\eta = 3$, batch size = 10
+    \item Achieve $>95\%$ test accuracy
+\end{enumerate}
+
+%=============================================================================
+\section{Mathematical Summary}
+%=============================================================================
+
+\begin{tcolorbox}[colback=green!5!white,colframe=green!75!black,title=Key Equations]
+
+\textbf{Forward Propagation:}
+\begin{align*}
+    \mathbf{z}^{(1)} &= \mathbf{W}^{(1)} \mathbf{x} + \mathbf{b}^{(1)} \\
+    \mathbf{a}^{(1)} &= \sigma(\mathbf{z}^{(1)}) \\
+    \mathbf{z}^{(2)} &= \mathbf{W}^{(2)} \mathbf{a}^{(1)} + \mathbf{b}^{(2)} \\
+    \mathbf{a}^{(2)} &= \sigma(\mathbf{z}^{(2)})
+\end{align*}
+
+\textbf{Backward Propagation:}
+\begin{align*}
+    \boldsymbol{\delta}^{(2)} &= (\mathbf{a}^{(2)} - \mathbf{y}) \odot \sigma'(\mathbf{a}^{(2)}) \\
+    \boldsymbol{\delta}^{(1)} &= [(\mathbf{W}^{(2)})^\tr \boldsymbol{\delta}^{(2)}] \odot \sigma'(\mathbf{a}^{(1)})
+\end{align*}
+
+\textbf{Gradients:}
+\begin{align*}
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(2)}} &= \boldsymbol{\delta}^{(2)} (\mathbf{a}^{(1)})^\tr \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(2)}} &= \boldsymbol{\delta}^{(2)} \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{W}^{(1)}} &= \boldsymbol{\delta}^{(1)} \mathbf{x}^\tr \\
+    \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(1)}} &= \boldsymbol{\delta}^{(1)}
+\end{align*}
+
+\textbf{Parameter Updates:}
+\begin{align*}
+    \mathbf{W} &\leftarrow \mathbf{W} - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{W}} \\
+    \mathbf{b} &\leftarrow \mathbf{b} - \eta \frac{\partial \mathcal{L}}{\partial \mathbf{b}}
+\end{align*}
+
+\textbf{Activation:}
+\begin{align*}
+    \sigma(z) &= \frac{1}{1 + e^{-z}} \\
+    \sigma'(a) &= a(1-a)
+\end{align*}
+\end{tcolorbox}
+
+%=============================================================================
+\section{Conclusion}
+%=============================================================================
+
+This document has presented the complete mathematical theory for implementing feedforward neural networks with backpropagation. The key insights are:
+
+\begin{enumerate}
+    \item \textbf{Forward propagation} computes predictions through successive linear transformations and non-linear activations.
+    
+    \item \textbf{Backpropagation} efficiently computes gradients by applying the chain rule backwards through the network.
+    
+    \item \textbf{Stochastic gradient descent} optimizes parameters by iteratively moving in the direction that reduces loss.
+    
+    \item \textbf{Mini-batches} provide a balance between computational efficiency and gradient stability.
+\end{enumerate}
+
+The mathematics, while appearing complex, follows directly from calculus fundamentals. Understanding these principles enables implementation from scratch and provides the foundation for more advanced architectures.
+
+%=============================================================================
+\appendix
+%=============================================================================
+
+\section{Matrix Calculus Identities}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Function} & \textbf{Derivative} \\
+\hline
+$f(\mathbf{x}) = \mathbf{A}\mathbf{x}$ & $\nabla_\mathbf{x} f = \mathbf{A}^\tr$ \\
+$f(\mathbf{x}) = \mathbf{x}^\tr \mathbf{A} \mathbf{x}$ & $\nabla_\mathbf{x} f = (\mathbf{A} + \mathbf{A}^\tr)\mathbf{x}$ \\
+$f(\mathbf{X}) = \text{tr}(\mathbf{A}\mathbf{X})$ & $\nabla_\mathbf{X} f = \mathbf{A}^\tr$ \\
+$f(x) = \sigma(x)$ & $f'(x) = \sigma(x)(1-\sigma(x))$ \\
+\hline
+\end{tabular}
+\caption{Useful matrix calculus identities}
+\end{table}
+
+\section{Notation Reference}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Symbol} & \textbf{Meaning} \\
+\hline
+$\mathbf{x}$ & Input vector \\
+$\mathbf{y}$ & Target output vector \\
+$\mathbf{W}^{(l)}$ & Weight matrix for layer $l$ \\
+$\mathbf{b}^{(l)}$ & Bias vector for layer $l$ \\
+$\mathbf{z}^{(l)}$ & Pre-activation at layer $l$ \\
+$\mathbf{a}^{(l)}$ & Activation at layer $l$ \\
+$\boldsymbol{\delta}^{(l)}$ & Error term (delta) at layer $l$ \\
+$\sigma$ & Sigmoid activation function \\
+$\eta$ & Learning rate \\
+$\mathcal{L}$ & Loss function \\
+$\odot$ & Element-wise (Hadamard) product \\
+$\tr$ & Matrix transpose \\
+$\nabla$ & Gradient operator \\
+\hline
+\end{tabular}
+\caption{Mathematical notation used throughout this document}
+\end{table}
+
+\section{Dimensionality Reference}
+
+For a network with architecture $n_0 \to n_1 \to n_2$:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Variable} & \textbf{Dimensions} \\
+\hline
+$\mathbf{x}$ & $n_0 \times 1$ \\
+$\mathbf{W}^{(1)}$ & $n_1 \times n_0$ \\
+$\mathbf{b}^{(1)}$ & $n_1 \times 1$ \\
+$\mathbf{z}^{(1)}$ & $n_1 \times 1$ \\
+$\mathbf{a}^{(1)}$ & $n_1 \times 1$ \\
+$\mathbf{W}^{(2)}$ & $n_2 \times n_1$ \\
+$\mathbf{b}^{(2)}$ & $n_2 \times 1$ \\
+$\mathbf{z}^{(2)}$ & $n_2 \times 1$ \\
+$\mathbf{a}^{(2)}$ & $n_2 \times 1$ \\
+$\mathbf{y}$ & $n_2 \times 1$ \\
+$\boldsymbol{\delta}^{(2)}$ & $n_2 \times 1$ \\
+$\boldsymbol{\delta}^{(1)}$ & $n_1 \times 1$ \\
+\hline
+\end{tabular}
+\caption{Dimensions for network variables}
+\end{table}
+
+\section{Code Snippets}
+
+\subsection{Sigmoid Function}
+
+\begin{lstlisting}[caption=Sigmoid Implementation]
+private double sigmoid(double z) {
+    if (z < -500) return 0.0;
+    if (z > 500) return 1.0;
+    return 1.0 / (1.0 + Math.exp(-z));
+}
+
+private double sigmoidDerivative(double a) {
+    return a * (1.0 - a);
+}
+\end{lstlisting}
+
+\subsection{Matrix Multiplication}
+
+\begin{lstlisting}[caption=Matrix Multiplication]
+public static double[][] matrixMultiply(double[][] A, double[][] B) {
+    int m = A.length;
+    int n = A[0].length;
+    int p = B[0].length;
+    double[][] C = new double[m][p];
+    
+    for (int i = 0; i < m; i++) {
+        for (int j = 0; j < p; j++) {
+            C[i][j] = 0;
+            for (int k = 0; k < n; k++) {
+                C[i][j] += A[i][k] * B[k][j];
+            }
+        }
+    }
+    return C;
+}
+\end{lstlisting}
+
+\subsection{Forward Propagation}
+
+\begin{lstlisting}[caption=Forward Propagation]
+public double[] forwardPropagate(double[] input) {
+    // Hidden layer
+    double[] hidden = new double[hiddenSize];
+    for (int i = 0; i < hiddenSize; i++) {
+        double sum = biasHidden[i];
+        for (int j = 0; j < inputSize; j++) {
+            sum += weightsInputHidden[i][j] * input[j];
+        }
+        hidden[i] = sigmoid(sum);
+    }
+    
+    // Output layer
+    double[] output = new double[outputSize];
+    for (int i = 0; i < outputSize; i++) {
+        double sum = biasOutput[i];
+        for (int j = 0; j < hiddenSize; j++) {
+            sum += weightsHiddenOutput[i][j] * hidden[j];
+        }
+        output[i] = sigmoid(sum);
+    }
+    
+    return output;
+}
+\end{lstlisting}
+
+%=============================================================================
+\begin{thebibliography}{9}
+%=============================================================================
+
+\bibitem{rumelhart1986}
+Rumelhart, D. E., Hinton, G. E., \& Williams, R. J. (1986).
+\textit{Learning representations by back-propagating errors}.
+Nature, 323(6088), 533-536.
+
+\bibitem{lecun1998}
+LeCun, Y., Bottou, L., Bengio, Y., \& Haffner, P. (1998).
+\textit{Gradient-based learning applied to document recognition}.
+Proceedings of the IEEE, 86(11), 2278-2324.
+
+\bibitem{goodfellow2016}
+Goodfellow, I., Bengio, Y., \& Courville, A. (2016).
+\textit{Deep Learning}.
+MIT Press.
+
+\bibitem{nielsen2015}
+Nielsen, M. A. (2015).
+\textit{Neural Networks and Deep Learning}.
+Determination Press.
+
+\bibitem{bishop2006}
+Bishop, C. M. (2006).
+\textit{Pattern Recognition and Machine Learning}.
+Springer.
+
+\end{thebibliography}
+
+\end{document}
